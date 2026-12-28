@@ -49,8 +49,25 @@ input,select,textarea{font:inherit;width:100%;margin:3px 0 8px;padding:9px;borde
 #map{height:calc(100% - 50px);min-height:300px}
 nav{padding:6px;text-align:center}nav button{width:120px}
 #toast{text-align:center;color:#9fdcff;min-height:1.4em}
+button{transition:transform .25s cubic-bezier(.3,1.6,.5,1),background-color .2s,filter .2s}
+button:active{transform:scale(.93);filter:brightness(1.2);transition-duration:.08s}
+input,select,textarea{transition:border-color .2s}input:focus,select:focus,textarea:focus{border-color:#5fb4e5}
+.mood span{transition:opacity .3s}#mind g{transition:opacity .25s}
+#toast:not(:empty){animation:up .3s ease-out}
+main.enter{animation:open .38s cubic-bezier(.2,.8,.2,1) backwards}
+main.back{animation:back .32s cubic-bezier(.2,.8,.2,1) backwards}
+main.enter .c,main.enter .row,main.enter .ic{animation:up .4s cubic-bezier(.2,.8,.2,1) backwards}
+main.enter :nth-child(2){animation-delay:.03s}main.enter :nth-child(3){animation-delay:.06s}main.enter :nth-child(4){animation-delay:.09s}main.enter :nth-child(n+5){animation-delay:.12s}
+@keyframes open{from{opacity:0;transform:scale(.94)}}
+@keyframes back{from{opacity:0;transform:scale(1.04)}}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#player{padding:0 14px;text-align:center;flex:1;overflow:auto}#player.off{position:fixed;left:-9999px;width:320px}
+body.music main{flex:none}#art{width:190px;height:190px;object-fit:cover;background:#ffffff12}
+#prog{height:4px;background:#ffffff22;margin:10px 0}#prog i{display:block;height:100%;width:0;background:#5fb4e5}
+#frame iframe{width:100%;height:260px;border:0;margin-top:10px}
 </style></head><body>
-<div id="app"><main id="view"></main><div id="toast" role="status"></div><nav><button class="alt" data-a="open:home">Start</button></nav></div>
+<div id="app"><main id="view"></main><div id="player" class="off"><img id="art" alt=""><p id="track">Wähle in den Einstellungen einen Artist</p><div id="prog"><i></i></div><button class="alt" data-a="mprev">Zurück</button> <button data-a="mplay">Play / Pause</button> <button class="alt" data-a="mnext">Weiter</button><div id="frame"></div></div><div id="toast" role="status"></div><nav><button class="alt" data-a="open:home">Start</button></nav></div>
 <script>
 let S={city:'Ludwigsburg',cities:['Ludwigsburg'],sweets:[],contacts:[],orders:[]};
 try{S=Object.assign(S,JSON.parse(localStorage.getItem('naschfunk3')))}catch(e){}
@@ -95,8 +112,8 @@ function sound(k){
  f.forEach((hz,i)=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+i*.07;o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.05,s);g.gain.exponentialRampToValueAtTime(.001,s+(k=='tap'?.04:.14));o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.15)})}catch(e){}
 }
 const load=()=>{try{return localStorage.getItem('naschfunk_sound')}catch(e){return null}};
-const P={ord:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',chat:'M4 5h16v11H10l-5 4v-4H4z',con:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-8 16-8 16 0',map:'M12 21s-7-7-7-12a7 7 0 0114 0c0 5-7 12-7 12zM12 7v4',prod:'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',stock:'M4 4h16v16H4zM4 12h16M10 8h4M10 16h4',money:'M17 6a7 7 0 100 12M4 10h9M4 14h9',set:'M4 7h16M4 17h16M9 4v6M15 14v6'};
-const apps={ord:'Bestellungen',chat:'Nachrichten',con:'Kontakte',map:'Karte',prod:'Produkte',stock:'Lager',money:'Umsatz',set:'Einstellungen'};
+const P={ord:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',chat:'M4 5h16v11H10l-5 4v-4H4z',con:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-8 16-8 16 0',map:'M12 21s-7-7-7-12a7 7 0 0114 0c0 5-7 12-7 12zM12 7v4',prod:'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',stock:'M4 4h16v16H4zM4 12h16M10 8h4M10 16h4',money:'M17 6a7 7 0 100 12M4 10h9M4 14h9',music:'M9 18V5l10-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z',set:'M4 7h16M4 17h16M9 4v6M15 14v6'};
+const apps={ord:'Bestellungen',chat:'Nachrichten',con:'Kontakte',map:'Karte',prod:'Produkte',stock:'Lager',money:'Umsatz',music:'Musik',set:'Einstellungen'};
 let page='';
 const row=(a,l)=>btn(a,l,'alt row');
 const none=x=>card(x);
@@ -130,7 +147,21 @@ function ownSound(f){
  if(!f)return;if(f.size>1500000)return say('Datei zu groß (max. 1,5 MB)');
  const rd=new FileReader();rd.onload=()=>{try{localStorage.setItem('naschfunk_sound',rd.result);say('Sound gespeichert')}catch(e){say('Speicher voll')}};rd.readAsDataURL(f);
 }
+let widget,loaded='';
+function music(){
+ if(!S.artist||loaded==S.artist)return;loaded=S.artist;widget=null;
+ $('track').textContent='Lädt...';$('art').removeAttribute('src');
+ $('frame').innerHTML=`<iframe allow="autoplay" title="SoundCloud" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(S.artist)}&show_teaser=false"></iframe>`;
+ const go=()=>{const w=SC.Widget($('frame').firstChild);
+  w.bind(SC.Widget.Events.READY,()=>{widget=w;info()});
+  w.bind(SC.Widget.Events.PLAY,info);
+  w.bind(SC.Widget.Events.PLAY_PROGRESS,e=>$('prog').firstChild.style.width=e.relativePosition*100+'%')};
+ const info=()=>widget?.getCurrentSound(s=>{if(!s)return;$('track').textContent=s.title;if(s.artwork_url)$('art').src=s.artwork_url.replace('-large','-t300x300')});
+ if(window.SC)return go();
+ const x=document.createElement('script');x.src='https://w.soundcloud.com/player/api.js';x.onload=go;x.onerror=()=>{loaded='';say('SoundCloud nicht erreichbar')};document.head.append(x);
+}
 const form={
+music:()=>card(inp('art_url','SoundCloud-Artist (Profil-Link oder Name)',S.artist||'')+btn('martist','Save')),
 order:()=>S.contacts.some(c=>role(c)=='Kunde')&&S.sweets.length?card(sel('c','Kunde',S.contacts.filter(c=>role(c)=='Kunde').map(c=>[c.id,c.n]))+sel('s','Produkt',S.sweets.map(s=>[s.n,s.n]))+inp('q','Menge',1,'number')+inp('pl','Ort (leer = Adresse des Kontakts)')+inp('w','Wann','','datetime-local')+btn('order','Bestellung anlegen')):none('Lege zuerst ein Produkt und einen Kunden an.'),
 con:()=>{const c=person(who);if(c)return card(inp('score','Beziehungswert (0 bis 100)',bond(c),'number')+inp('a','Adresse',c.a)+inp('tel','Handynummer',c.tel,'tel')+sel('ro','Rolle',ROLES,role(c))+sel('ci','Stadt',S.cities.map(x=>[x,x]),c.city)+`<label>Notizen<textarea id="note">${esc(c.note)}</textarea></label><div class="r">${btn('psave','Speichern')}${btn('delc','Löschen','alt')}</div>`);
  return card(inp('n','Name')+inp('a','Adresse oder Treffpunkt')+inp('tel','Handynummer mit +49','','tel')+sel('ro','Rolle',ROLES,'Kunde')+sel('nci','Stadt',S.cities.map(x=>[x,x]),S.city)+btn('contact','Kontakt hinzufügen'))+S.contacts.map(k=>row('cedit:'+k.id,esc(k.n))).join('')},
@@ -138,8 +169,9 @@ prod:()=>{const s=S.sweets[edit]||{n:'',cost:'',price:''};return card(inp('n','N
 city:()=>card(inp('nc','Neue Stadt')+btn('addcity','Hinzufügen'))+S.cities.map((c,i)=>card(`<div class="r"><b>${esc(c)}</b>${c==S.city?'<small>Hauptstadt</small>':btn('main:'+i,'Hauptstadt')+btn('delcity:'+i,'Löschen','alt')}</div>`)).join(''),
 snd:()=>card(`<label>Eigener Sound beim Abschließen (max. 1,5 MB)<input type="file" accept="audio/*" onchange="ownSound(this.files[0])"></label><div class="r">${btn('test','Anhören')}${btn('sdel','Standard nutzen','alt')}${btn('mute',S.mute?'Töne an':'Töne aus','alt')}</div>`)
 };
-const titles={order:'Neue Bestellung',con:'Kontakte verwalten',prod:'Produkte und Lager',city:'Städte',snd:'Töne'};
+const titles={order:'Neue Bestellung',con:'Kontakte verwalten',prod:'Produkte und Lager',city:'Städte',snd:'Töne',music:'Musik: Artist'};
 const views={
+music:()=>'',
 home:()=>`<div class="logo">SLENDER 71</div><div class="grid">${Object.entries(apps).map(([k,n])=>`<button class="ic" data-a="open:${k}"><svg class="i" viewBox="0 0 24 24"><path d="${P[k]}"/></svg>${n}${k=='ord'&&open().length?`<i class="badge">${open().length}</i>`:''}</button>`).join('')}</div>`,
 ord:()=>S.orders.map((o,i)=>o.done?'':card(`<b>${esc(person(o.id)?.n||o.c)}: ${o.q}× ${esc(o.s)}</b><p>${esc(o.a||'Kein Ort')}</p><small>${eur(o.sum)} ${o.w?'| '+new Date(o.w).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</small>${rate===i?`<label>Zufriedenheit: <b id="sv">70</b><input id="sat" type="range" min="1" max="100" value="70" oninput="sv.textContent=this.value"></label>${btn('finish:'+i,'Abschließen')}`:''}<div class="r">${rate===i?'':btn('done:'+i,'Geliefert')}${o.a?btn('show:'+i,'Karte','alt'):''}${btn('delo:'+i,'Stornieren','alt')}</div>`)).join('')||none('Keine offenen Bestellungen.'),
 map:()=>'<div id="map"></div>',
@@ -151,11 +183,16 @@ stock:()=>S.sweets.map(x=>card(`<div class="r"><b>${esc(x.n)}</b>${x.stock} Stü
 money:()=>{const d=S.orders.filter(o=>o.done);return card(`<h1>${eur(d.reduce((a,o)=>a+o.sum,0))}</h1>Gewinn ${eur(d.reduce((a,o)=>a+o.sum-o.cost,0))}`)+d.reverse().map(o=>card(`${esc(o.c)}: ${o.q}× ${esc(o.s)}<small>${eur(o.sum)}</small>`)).join('')},
 set:()=>page?row('sp:','Zurück')+form[page]():Object.entries(titles).map(([k,n])=>row('sp:'+k,n)).join('')
 };
+let shown='';
 function render(){
+ const key=app+page+who,el=$('view');
+ if(key!=shown){if(el.classList){el.classList.remove('enter','back');void el.offsetWidth;el.classList.add(app=='home'?'back':'enter')}shown=key;el.scrollTop=0}else el.classList?.remove('enter','back');
  if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
  if(map){map.remove();map=null}
  $('view').innerHTML=(app=='home'?'':`<h1>${app=='set'&&page?titles[page]:apps[app]||'Profil'}</h1>`)+views[app]();
  if(app=='con')gestures();
+ $('player').classList?.toggle('off',app!='music');document.body?.classList.toggle('music',app=='music');
+ if(app=='music')music();
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function geo(o){
@@ -181,6 +218,14 @@ async function showMap(focus){
 }
 function act(x){
  const[k,v]=x.split(':'),i=+v,val=id=>$(id).value.trim();let c=person(who);
+ if(k=='mprev')return widget?.prev();
+ if(k=='mplay')return widget?widget.toggle():say('Player lädt noch');
+ if(k=='mnext')return widget?.next();
+ if(k=='martist'){
+  let a=val('art_url').split('?')[0].replace(/^(https?:\/\/)?((www|m)\.)?soundcloud\.com\//,'').replace(/^@|\/.*$/g,'');
+  if(!/^[\w-]+$/.test(a))return say('Profil-Link oder Namen eingeben');
+  S.artist='https://soundcloud.com/'+a;say('Gespeichert');
+ }
  if(k=='zin'||k=='zout')return zoom(k=='zin'?.75:1.33);
  if(k=='test')return fanfare();
  if(k=='sdel'){try{localStorage.removeItem('naschfunk_sound')}catch(e){}say('Standard aktiv')}

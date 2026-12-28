@@ -1,11 +1,10 @@
-
 {
-  "name": "Hasch Funk 71",
-  "short_name": "Haschfunk",
+  "name": "Naschfunk",
+  "short_name": "Naschfunk",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#1C3B31",
-  "theme_color": "#32CD32",
+  "background_color": "#07090c",
+  "theme_color": "#07090c",
   "icons": [
     {
       "src": "./icon.png",

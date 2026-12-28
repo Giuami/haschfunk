@@ -24,6 +24,9 @@ if ("serviceWorker" in navigator) {
 <title>Slender 71</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <style>
 *{box-sizing:border-box;margin:0}
 body{background:#000;color:#eef2f5;font:15px/1.4 "Helvetica Neue",Arial,sans-serif;height:100dvh}
@@ -66,7 +69,11 @@ main.enter :nth-child(2){animation-delay:.03s}main.enter :nth-child(3){animation
 body.music main{flex:none}#art{width:190px;height:190px;object-fit:cover;background:#ffffff12}
 #prog{height:4px;background:#ffffff22;margin:10px 0}#prog i{display:block;height:100%;width:0;background:#5fb4e5}
 #frame iframe{width:100%;height:260px;border:0;margin-top:10px}
+#lock{position:fixed;inset:0;z-index:2000;background:#07090c;display:flex;flex-direction:column;justify-content:center;padding:30px;text-align:center}#lock[hidden]{display:none}
+#map{background:#1b2a22;border:3px solid #5fb4e5;border-radius:10px}
+.zone{background:#000c;border:0;color:#fff;font-weight:900;text-transform:uppercase;letter-spacing:.08em;box-shadow:none}.zone:before{display:none}
 </style></head><body>
+<form id="lock"><div class="logo">SLENDER 71</div><p id="hint"></p><input id="pw" type="password" aria-label="Passwort" placeholder="Passwort"><input id="pw2" type="password" aria-label="Passwort wiederholen" placeholder="Passwort wiederholen"><button>Entsperren</button><p id="err" role="alert"></p></form>
 <div id="app"><main id="view"></main><div id="player" class="off"><img id="art" alt=""><p id="track">Wähle in den Einstellungen einen Artist</p><div id="prog"><i></i></div><button class="alt" data-a="mprev">Zurück</button> <button data-a="mplay">Play / Pause</button> <button class="alt" data-a="mnext">Weiter</button><div id="frame"></div></div><div id="toast" role="status"></div><nav><button class="alt" data-a="open:home">Start</button></nav></div>
 <script>
 let S={city:'Ludwigsburg',cities:['Ludwigsburg'],sweets:[],contacts:[],orders:[]};
@@ -200,20 +207,53 @@ async function geo(o){
  try{const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(o.a+', '+(o.city||S.city)))).json();
  if(r[0]){o.ll=[+r[0].lat,+r[0].lon];save()}else say('Ort nicht gefunden: '+o.a)}catch(e){say('Ortssuche nicht erreichbar')}
 }
+const line=(id,cls,color,width)=>({id,type:'line',source:'o','source-layer':'transportation',filter:['match',['get','class'],cls,true,false],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':['interpolate',['linear'],['zoom'],10,width/3,16,width*2]}});
+const fill=(id,layer,color,filter)=>({id,type:'fill',source:'o','source-layer':layer,paint:{'fill-color':color},...(filter?{filter}:{})});
+const STYLE={version:8,sources:{o:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},layers:[
+ {id:'bg',type:'background',paint:{'background-color':'#2e4a36'}},
+ fill('town','landuse','#4a5058',['match',['get','class'],['residential','commercial','industrial','retail'],true,false]),
+ fill('wood','landcover','#3f6b45',['==',['get','class'],'wood']),
+ fill('park','park','#46784b'),
+ fill('water','water','#3d8fc4'),
+ line('small',['minor','service'],'#8b929b',2),
+ line('mid',['secondary','tertiary'],'#d9dde2',4),
+ line('big',['motorway','trunk','primary'],'#f2c14e',5)
+]};
+const COLORS=['#ff5d6c','#5fd0ff','#ffd24a','#7dff9b','#c58bff','#ff9a3c'];
+async function zone(city){
+ S.zones=S.zones||{};
+ if(S.zones[city])return S.zones[city];
+ try{const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&featuretype=settlement&polygon_geojson=1&polygon_threshold=0.001&q='+encodeURIComponent(city))).json();
+  if(!r[0]){say('Stadt nicht gefunden: '+city);return}
+  const shape=/Polygon/.test(r[0].geojson?.type)?r[0].geojson:null;
+  S.zones[city]={shape,ll:[+r[0].lat,+r[0].lon]};save();return S.zones[city];
+ }catch(e){say('Ortssuche nicht erreichbar')}
+}
 async function showMap(focus){
- if(!window.L)return say('Karte braucht Internet');
- const m=map=L.map('map').setView([48.897,9.192],13);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(m);
- let me,first=!focus;
+ if(!window.L||!L.maplibreGL)return say('Karte braucht Internet');
+ const m=map=L.map('map',{zoomControl:false}).setView([48.897,9.192],12);
+ L.maplibreGL({style:STYLE}).addTo(m);
+ m.attributionControl.addAttribution('OpenFreeMap © OpenMapTiles, © OpenStreetMap');
+ const dot=(ll,color,r)=>L.circleMarker(ll,{radius:r,color:'#000',weight:3,fillColor:color,fillOpacity:1}).addTo(m);
+ let me;
  if(navigator.geolocation)watch=navigator.geolocation.watchPosition(p=>{
   const ll=[p.coords.latitude,p.coords.longitude];
-  if(me)me.setLatLng(ll);else me=L.circleMarker(ll,{radius:9,color:'#fff',fillColor:'#2b7bff',fillOpacity:1}).addTo(m).bindTooltip('Du');
-  if(first){m.setView(ll,14);first=false}
+  if(me)me.setLatLng(ll);else me=dot(ll,'#fff',9).bindTooltip('Du');
  },()=>say('Standort nicht erlaubt'),{enableHighAccuracy:true});
  for(const o of focus?[focus,...open().filter(x=>x!=focus)]:open()){
   const fresh=!o.ll;await geo(o);if(map!=m)return;
-  if(o.ll){const k=L.marker(o.ll).addTo(m).bindPopup(esc(o.c+': '+o.a));if(o==focus){m.setView(o.ll,16);k.openPopup()}}
+  if(o.ll){const k=dot(o.ll,'#ffd24a',11).bindPopup(esc(o.c+': '+o.a));if(o==focus){m.setView(o.ll,16);k.openPopup()}}
   if(fresh&&o.a){await wait(1100);if(map!=m)return}
+ }
+ const all=L.featureGroup();
+ for(const [i,city] of S.cities.entries()){
+  const fresh=!S.zones?.[city],z=await zone(city);if(map!=m)return;
+  if(z){const st={color:COLORS[i%COLORS.length],weight:4,dashArray:'10 8',fillOpacity:.14,interactive:false};
+   const layer=z.shape?L.geoJSON(z.shape,{style:st}):L.circle(z.ll,{...st,radius:1800});
+   layer.addTo(m);all.addLayer(layer);
+   L.tooltip({permanent:true,direction:'center',className:'zone'}).setLatLng(z.ll).setContent(esc(city)).addTo(m);
+   if(!focus)m.fitBounds(all.getBounds(),{padding:[20,20]});}
+  if(fresh){await wait(1100);if(map!=m)return}
  }
 }
 function act(x){
@@ -275,4 +315,30 @@ function act(x){
 }
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el)act(el.dataset.a)});
 render();
+const KEY='slender_lock',lock=$('lock');
+const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hash(pw,salt){
+ const enc=new TextEncoder(),k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(salt),iterations:100000},k,256));
+}
+function showLock(){
+ lock.hidden=false;$('app').inert=true;$('pw').value=$('pw2').value=$('err').textContent='';
+ const neu=!saved();$('pw2').hidden=!neu;$('hint').textContent=neu?'Lege dein Passwort fest':'Passwort eingeben';
+}
+lock.onsubmit=async e=>{
+ e.preventDefault();const pw=$('pw').value,s=saved();
+ try{
+  if(!s){
+   if(pw.length<4)return $('err').textContent='Mindestens 4 Zeichen';
+   if(pw!=$('pw2').value)return $('err').textContent='Passwörter stimmen nicht überein';
+   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+   localStorage.setItem(KEY,JSON.stringify({salt,h:await hash(pw,salt)}));
+  }else if(await hash(pw,s.salt)!=s.h)return $('err').textContent='Falsches Passwort';
+ }catch(x){return $('err').textContent='Passwortschutz geht nur über die https-Adresse'}
+ lock.hidden=true;$('app').inert=false;
+};
+let away=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>60000)showLock()});
+showLock();
 </script></body></html>

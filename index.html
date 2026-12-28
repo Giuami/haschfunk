@@ -6,7 +6,7 @@
 
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Naschfunk">
+<meta name="apple-mobile-web-app-title" content="Slender 71">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 
 <link rel="manifest" href="./manifest.json">
@@ -21,7 +21,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
-<title>Naschfunk</title>
+<title>Slender 71</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -30,7 +30,7 @@ body{background:#000;color:#eef2f5;font:15px/1.4 "Helvetica Neue",Arial,sans-ser
 #app{max-width:440px;height:100%;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:linear-gradient(165deg,#1d3442,#0b1116 55%,#07090c)}
 main{flex:1;overflow:auto;padding:14px}
 h1{font-size:1.1rem;font-weight:400;text-transform:uppercase;letter-spacing:.14em;border-bottom:2px solid #5fb4e5;padding-bottom:8px;margin-bottom:12px}
-.logo{text-align:center;font:italic 900 2.7rem/1.3 "Arial Black",Impact,sans-serif;margin:22px 0;color:transparent;background:linear-gradient(115deg,#fff 0 18%,#9fdcff 18% 31%,#4aa3d8 31% 44%,#e8f7ff 44% 57%,#2f7fb5 57% 72%,#b9e6ff 72% 85%,#5fb4e5 85%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #1b5478) drop-shadow(0 4px 0 #0e2c40) drop-shadow(0 8px 10px #000)}
+.logo{text-align:center;font:italic 900 2.5rem/1.3 "Arial Black",Impact,sans-serif;margin:22px 0;color:transparent;background:linear-gradient(115deg,#fff 0 18%,#9fdcff 18% 31%,#4aa3d8 31% 44%,#e8f7ff 44% 57%,#2f7fb5 57% 72%,#b9e6ff 72% 85%,#5fb4e5 85%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #1b5478) drop-shadow(0 4px 0 #0e2c40) drop-shadow(0 8px 10px #000)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ic{position:relative;aspect-ratio:1;padding:4px;background:#ffffff12;color:#fff;font-size:.75rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 .ic:active{background:#5fb4e5}
@@ -140,7 +140,7 @@ snd:()=>card(`<label>Eigener Sound beim Abschließen (max. 1,5 MB)<input type="f
 };
 const titles={order:'Neue Bestellung',con:'Kontakte verwalten',prod:'Produkte und Lager',city:'Städte',snd:'Töne'};
 const views={
-home:()=>`<div class="logo">NASCHFUNK</div><div class="grid">${Object.entries(apps).map(([k,n])=>`<button class="ic" data-a="open:${k}"><svg class="i" viewBox="0 0 24 24"><path d="${P[k]}"/></svg>${n}${k=='ord'&&open().length?`<i class="badge">${open().length}</i>`:''}</button>`).join('')}</div>`,
+home:()=>`<div class="logo">SLENDER 71</div><div class="grid">${Object.entries(apps).map(([k,n])=>`<button class="ic" data-a="open:${k}"><svg class="i" viewBox="0 0 24 24"><path d="${P[k]}"/></svg>${n}${k=='ord'&&open().length?`<i class="badge">${open().length}</i>`:''}</button>`).join('')}</div>`,
 ord:()=>S.orders.map((o,i)=>o.done?'':card(`<b>${esc(person(o.id)?.n||o.c)}: ${o.q}× ${esc(o.s)}</b><p>${esc(o.a||'Kein Ort')}</p><small>${eur(o.sum)} ${o.w?'| '+new Date(o.w).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</small>${rate===i?`<label>Zufriedenheit: <b id="sv">70</b><input id="sat" type="range" min="1" max="100" value="70" oninput="sv.textContent=this.value"></label>${btn('finish:'+i,'Abschließen')}`:''}<div class="r">${rate===i?'':btn('done:'+i,'Geliefert')}${o.a?btn('show:'+i,'Karte','alt'):''}${btn('delo:'+i,'Stornieren','alt')}</div>`)).join('')||none('Keine offenen Bestellungen.'),
 map:()=>'<div id="map"></div>',
 con:()=>`<div class="r">${['Alle',...S.cities].map((c,i)=>btn('tab:'+(i-1),esc(c),c==tab?'on':'alt')).join('')}</div><input placeholder="Suchen" aria-label="Suchen" oninput="findC(this.value)">${mind()}<div class="r">${btn('zin','+','alt')}${btn('zout','−','alt')}</div>`,

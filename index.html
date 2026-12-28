@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Naschfunk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<meta name="theme-color" content="#07090c">
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js");
+  });
+}
+</script>
+
+<title>Naschfunk</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:#eef2f5;font:15px/1.4 "Helvetica Neue",Arial,sans-serif;height:100dvh}
+#app{max-width:440px;height:100%;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:linear-gradient(165deg,#1d3442,#0b1116 55%,#07090c)}
+main{flex:1;overflow:auto;padding:14px}
+h1{font-size:1.1rem;font-weight:400;text-transform:uppercase;letter-spacing:.14em;border-bottom:2px solid #5fb4e5;padding-bottom:8px;margin-bottom:12px}
+.logo{text-align:center;font:italic 900 2.7rem/1.3 "Arial Black",Impact,sans-serif;margin:22px 0;color:transparent;background:linear-gradient(115deg,#fff 0 18%,#9fdcff 18% 31%,#4aa3d8 31% 44%,#e8f7ff 44% 57%,#2f7fb5 57% 72%,#b9e6ff 72% 85%,#5fb4e5 85%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #1b5478) drop-shadow(0 4px 0 #0e2c40) drop-shadow(0 8px 10px #000)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ic{position:relative;aspect-ratio:1;padding:4px;background:#ffffff12;color:#fff;font-size:.75rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.ic:active{background:#5fb4e5}
+svg.i{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;top:5px;right:5px;background:#d84b4b;padding:0 7px;font-style:normal}
+.c{background:#ffffff0f;border-left:3px solid #5fb4e5;padding:11px 12px;margin-bottom:6px}
+.r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}.r>b{flex:1}
+small{display:block;color:#93a4b0}a{color:#5fb4e5}
+button{font:inherit;border:0;border-radius:3px;padding:8px 13px;background:#5fb4e5;color:#05131c;cursor:pointer}
+.alt{background:#ffffff1a;color:#fff}.on{background:#fff;color:#000}
+.row{display:block;width:100%;text-align:left;margin-bottom:6px;padding:14px}
+input,select,textarea{font:inherit;width:100%;margin:3px 0 8px;padding:9px;border:1px solid #ffffff2b;border-radius:3px;background:#05080b;color:#fff}
+.av{width:38px;height:38px;display:grid;place-items:center;background:#2b4a5e}
+.mood{display:flex;gap:3px;margin:8px 0}.mood span{flex:1;height:7px;background:var(--c);opacity:.2}.mood .now{opacity:1}
+#mind{width:100%;height:62vh;touch-action:none;background:#05080b}#mind text{fill:#eef2f5;font-size:13px;text-anchor:middle}
+#map{height:calc(100% - 50px);min-height:300px}
+nav{padding:6px;text-align:center}nav button{width:120px}
+#toast{text-align:center;color:#9fdcff;min-height:1.4em}
+</style></head><body>
+<div id="app"><main id="view"></main><div id="toast" role="status"></div><nav><button class="alt" data-a="open:home">Start</button></nav></div>
+<script>
+let S={city:'Ludwigsburg',cities:['Ludwigsburg'],sweets:[],contacts:[],orders:[]};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem('naschfunk3')))}catch(e){}
+let app='home',who=null,edit=-1,tab=S.city,map,watch,t;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const save=()=>{try{localStorage.setItem('naschfunk3',JSON.stringify(S))}catch(e){say('Speichern nicht möglich')}};
+const say=m=>{$('toast').textContent=m;clearTimeout(t);t=setTimeout(()=>$('toast').textContent='',3000)};
+const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const btn=(a,l,c='')=>`<button class="${c}" data-a="${a}">${l}</button>`;
+const card=x=>`<div class="c">${x}</div>`;
+const inp=(id,l,v='',type='text')=>`<label>${l}<input id="${id}" type="${type}" ${type=='number'?'step="0.01" min="0"':''} value="${esc(v)}"></label>`;
+const sel=(id,l,a,v)=>`<label>${l}<select id="${id}">${a.map(([k,n])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+const av=n=>`<span class="av">${esc(n[0].toUpperCase())}</span>`;
+const person=id=>S.contacts.find(c=>c.id==id);
+const open=()=>S.orders.filter(o=>!o.done);
+const done=c=>S.orders.filter(o=>o.done&&o.id==c.id);
+const bond=c=>c.score??50;
+const LV=[['','Aggressiv','#ff4d5e'],['','Unfreundlich','#ff9a3c'],['','Neutral','#b9b4c9'],['','Freundlich','#4db8ff'],['','Loyal','#6ff0a0']];
+const lv=v=>Math.min(4,Math.floor(v/20));
+const rank=v=>LV[lv(v)][1];
+const meter=v=>`<div class="mood">${LV.map(([f,n,col],i)=>`<span class="${i==lv(v)?'now':''}" style="--c:${col}"></span>`).join('')}</div>`;
+let rate=null;
+function fanfare(){
+ if(S.mute)return;
+ const own=load();if(own){new Audio(own).play().catch(()=>say('Eigener Sound nicht abspielbar'));return}
+ sound('wake');if(!ac)return;
+ const tone=(hz,at,len,vol,type)=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+at;o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.001,s+len);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+len)};
+ tone(110,0,.25,.25,'sine');
+ [587,740,880,1175].forEach((f,i)=>tone(f,.05+i*.07,.35,.09,'triangle'));
+ [2349,2960].forEach(f=>tone(f,.36,.9,.04,'sine'));
+ navigator.vibrate?.([30,40,60]);
+}
+const ROLES=['Kunde','Verkäufer','Anbieter'].map(x=>[x,x]);
+const role=c=>c.role||'Kunde';
+let ac;
+function sound(k){
+ if(S.mute||k=='wake'&&ac)return;
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+ if(k=='wake')return;
+ const [f,type]={tap:[[1400],'sine'],ok:[[660,990],'sine'],msg:[[880,1320],'triangle'],no:[[330,220],'triangle'],cash:[[880],'sine']}[k];
+ f.forEach((hz,i)=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+i*.07;o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.05,s);g.gain.exponentialRampToValueAtTime(.001,s+(k=='tap'?.04:.14));o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.15)})}catch(e){}
+}
+const load=()=>{try{return localStorage.getItem('naschfunk_sound')}catch(e){return null}};
+const P={ord:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',chat:'M4 5h16v11H10l-5 4v-4H4z',con:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-8 16-8 16 0',map:'M12 21s-7-7-7-12a7 7 0 0114 0c0 5-7 12-7 12zM12 7v4',prod:'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',stock:'M4 4h16v16H4zM4 12h16M10 8h4M10 16h4',money:'M17 6a7 7 0 100 12M4 10h9M4 14h9',set:'M4 7h16M4 17h16M9 4v6M15 14v6'};
+const apps={ord:'Bestellungen',chat:'Nachrichten',con:'Kontakte',map:'Karte',prod:'Produkte',stock:'Lager',money:'Umsatz',set:'Einstellungen'};
+let page='';
+const row=(a,l)=>btn(a,l,'alt row');
+const none=x=>card(x);
+function mind(){
+ const cs=tab=='Alle'?S.cities:[tab],o=[],l=[];
+ const node=(x,y,n,col,a='')=>o.push(`<g ${a}><circle cx="${x}" cy="${y}" r="26" fill="#12222c" stroke="${col}" stroke-width="4"/><text x="${x}" y="${y+5}">${esc(n[0].toUpperCase())}</text><text x="${x}" y="${y+44}">${esc(n)}</text></g>`);
+ const line=(a,b,c,d)=>l.push(`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#ffffff33" stroke-width="2"/>`);
+ const groups=cs.map(c=>S.contacts.filter(k=>k.city==c)),rad=Math.max(110,...groups.map(g=>g.length*14));
+ const R=cs.length>1?Math.max(rad*2,(rad+60)/Math.sin(Math.PI/cs.length)):0;
+ cs.forEach((c,i)=>{const t=i/cs.length*6.283,x=R*Math.cos(t),y=R*Math.sin(t);if(R)line(0,0,x,y);
+  groups[i].forEach((k,j)=>{const u=j/groups[i].length*6.283+t+.5,X=x+rad*Math.cos(u),Y=y+rad*Math.sin(u);line(x,y,X,Y);node(X,Y,k.n,LV[lv(bond(k))][2],`data-a="prof:${k.id}" data-n="${esc(k.n.toLowerCase())}"`)});
+  node(x,y,c,'#5fb4e5')});
+ if(R)node(0,0,'Du','#fff');
+ const s=R+rad+60;return `<svg id="mind" viewBox="${-s} ${-s} ${2*s} ${2*s}">${l.join('')}${o.join('')}</svg>`;
+}
+let moved=0;
+function zoom(f){const v=$('mind').viewBox.baseVal,w=Math.min(6000,Math.max(200,v.width*f)),k=w/v.width;v.x+=v.width*(1-k)/2;v.y+=v.height*(1-k)/2;v.width=w;v.height*=k}
+function gestures(){
+ const el=$('mind'),p=new Map();
+ el.onpointerdown=e=>{p.set(e.pointerId,e);moved=0};
+ el.onpointermove=e=>{const old=p.get(e.pointerId);if(!old)return;
+  const q=[...p.values()].find(x=>x.pointerId!=e.pointerId),v=el.viewBox.baseVal,k=v.width/Math.min(el.clientWidth,el.clientHeight);
+  if(q){const a=Math.hypot(old.clientX-q.clientX,old.clientY-q.clientY),b=Math.hypot(e.clientX-q.clientX,e.clientY-q.clientY);if(b)zoom(a/b);moved=9}
+  else{v.x-=(e.clientX-old.clientX)*k;v.y-=(e.clientY-old.clientY)*k;moved+=Math.abs(e.clientX-old.clientX)+Math.abs(e.clientY-old.clientY)}
+  p.set(e.pointerId,e)};
+ el.onpointerup=el.onpointercancel=el.onpointerleave=e=>p.delete(e.pointerId);
+ el.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87)};
+}
+function findC(q){document.querySelectorAll('#mind [data-n]').forEach(g=>g.style.opacity=g.dataset.n.includes(q.toLowerCase())?1:.15)}
+function ownSound(f){
+ if(!f)return;if(f.size>1500000)return say('Datei zu groß (max. 1,5 MB)');
+ const rd=new FileReader();rd.onload=()=>{try{localStorage.setItem('naschfunk_sound',rd.result);say('Sound gespeichert')}catch(e){say('Speicher voll')}};rd.readAsDataURL(f);
+}
+const form={
+order:()=>S.contacts.some(c=>role(c)=='Kunde')&&S.sweets.length?card(sel('c','Kunde',S.contacts.filter(c=>role(c)=='Kunde').map(c=>[c.id,c.n]))+sel('s','Produkt',S.sweets.map(s=>[s.n,s.n]))+inp('q','Menge',1,'number')+inp('pl','Ort (leer = Adresse des Kontakts)')+inp('w','Wann','','datetime-local')+btn('order','Bestellung anlegen')):none('Lege zuerst ein Produkt und einen Kunden an.'),
+con:()=>{const c=person(who);if(c)return card(inp('score','Beziehungswert (0 bis 100)',bond(c),'number')+inp('a','Adresse',c.a)+inp('tel','Handynummer',c.tel,'tel')+sel('ro','Rolle',ROLES,role(c))+sel('ci','Stadt',S.cities.map(x=>[x,x]),c.city)+`<label>Notizen<textarea id="note">${esc(c.note)}</textarea></label><div class="r">${btn('psave','Speichern')}${btn('delc','Löschen','alt')}</div>`);
+ return card(inp('n','Name')+inp('a','Adresse oder Treffpunkt')+inp('tel','Handynummer mit +49','','tel')+sel('ro','Rolle',ROLES,'Kunde')+sel('nci','Stadt',S.cities.map(x=>[x,x]),S.city)+btn('contact','Kontakt hinzufügen'))+S.contacts.map(k=>row('cedit:'+k.id,esc(k.n))).join('')},
+prod:()=>{const s=S.sweets[edit]||{n:'',cost:'',price:''};return card(inp('n','Name',s.n)+inp('co','Einkauf je Stück',s.cost,'number')+inp('pr','Verkauf je Stück',s.price,'number')+btn('sweet','Speichern'))+S.sweets.map((x,i)=>card(`<div class="r"><b>${esc(x.n)}</b>${btn('edit:'+i,'Ändern')}${btn('dels:'+i,'Löschen','alt')}</div>`+inp('st'+i,'Lagerbestand',x.stock,'number')+btn('stock:'+i,'Bestand speichern','alt'))).join('')},
+city:()=>card(inp('nc','Neue Stadt')+btn('addcity','Hinzufügen'))+S.cities.map((c,i)=>card(`<div class="r"><b>${esc(c)}</b>${c==S.city?'<small>Hauptstadt</small>':btn('main:'+i,'Hauptstadt')+btn('delcity:'+i,'Löschen','alt')}</div>`)).join(''),
+snd:()=>card(`<label>Eigener Sound beim Abschließen (max. 1,5 MB)<input type="file" accept="audio/*" onchange="ownSound(this.files[0])"></label><div class="r">${btn('test','Anhören')}${btn('sdel','Standard nutzen','alt')}${btn('mute',S.mute?'Töne an':'Töne aus','alt')}</div>`)
+};
+const titles={order:'Neue Bestellung',con:'Kontakte verwalten',prod:'Produkte und Lager',city:'Städte',snd:'Töne'};
+const views={
+home:()=>`<div class="logo">NASCHFUNK</div><div class="grid">${Object.entries(apps).map(([k,n])=>`<button class="ic" data-a="open:${k}"><svg class="i" viewBox="0 0 24 24"><path d="${P[k]}"/></svg>${n}${k=='ord'&&open().length?`<i class="badge">${open().length}</i>`:''}</button>`).join('')}</div>`,
+ord:()=>S.orders.map((o,i)=>o.done?'':card(`<b>${esc(person(o.id)?.n||o.c)}: ${o.q}× ${esc(o.s)}</b><p>${esc(o.a||'Kein Ort')}</p><small>${eur(o.sum)} ${o.w?'| '+new Date(o.w).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):''}</small>${rate===i?`<label>Zufriedenheit: <b id="sv">70</b><input id="sat" type="range" min="1" max="100" value="70" oninput="sv.textContent=this.value"></label>${btn('finish:'+i,'Abschließen')}`:''}<div class="r">${rate===i?'':btn('done:'+i,'Geliefert')}${o.a?btn('show:'+i,'Karte','alt'):''}${btn('delo:'+i,'Stornieren','alt')}</div>`)).join('')||none('Keine offenen Bestellungen.'),
+map:()=>'<div id="map"></div>',
+con:()=>`<div class="r">${['Alle',...S.cities].map((c,i)=>btn('tab:'+(i-1),esc(c),c==tab?'on':'alt')).join('')}</div><input placeholder="Suchen" aria-label="Suchen" oninput="findC(this.value)">${mind()}<div class="r">${btn('zin','+','alt')}${btn('zout','−','alt')}</div>`,
+prof:()=>{const c=person(who),d=done(c),f={};d.forEach(o=>f[o.s]=(f[o.s]||0)+o.q);return card(`<b>${esc(c.n)}</b><small>${role(c)}, ${esc(c.city)}</small>${meter(bond(c))}<b>${rank(bond(c))}</b><small>${d.length} Lieferungen, ${eur(d.reduce((a,o)=>a+o.sum,0))}</small><small>Lieblingsprodukt: ${esc(Object.keys(f).sort((a,b)=>f[b]-f[a])[0]||'noch keins')}</small><p>${esc(c.note)}</p><div class="r">${btn('chat:'+c.id,'Nachricht')}${btn('cedit:'+c.id,'Bearbeiten','alt')}</div>`)},
+chat:()=>{const c=person(who);if(!c)return S.contacts.map(c=>row('chat:'+c.id,esc(c.n))).join('')||none('Noch keine Kontakte.');return `<b>${esc(c.n)}</b>`+(c.log||[]).map(m=>card(`${esc(m.x)}<small>${esc(m.d)}</small>`)).join('')+card(['Deine Bestellung ist fertig.','Bin in 10 Minuten da.','Wo treffen wir uns?'].map((x,i)=>btn('quick:'+i,x,'alt')).join(' ')+`<textarea id="msg" placeholder="Nachricht"></textarea>${btn('send','Kopieren und Signal öffnen')}`)},
+prod:()=>S.sweets.map(x=>card(`<b>${esc(x.n)}</b><small>${eur(x.price)} je Stück</small>`)).join('')||none('Noch keine Produkte.'),
+stock:()=>S.sweets.map(x=>card(`<div class="r"><b>${esc(x.n)}</b>${x.stock} Stück</div>`)).join('')||none('Lager ist leer.'),
+money:()=>{const d=S.orders.filter(o=>o.done);return card(`<h1>${eur(d.reduce((a,o)=>a+o.sum,0))}</h1>Gewinn ${eur(d.reduce((a,o)=>a+o.sum-o.cost,0))}`)+d.reverse().map(o=>card(`${esc(o.c)}: ${o.q}× ${esc(o.s)}<small>${eur(o.sum)}</small>`)).join('')},
+set:()=>page?row('sp:','Zurück')+form[page]():Object.entries(titles).map(([k,n])=>row('sp:'+k,n)).join('')
+};
+function render(){
+ if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
+ if(map){map.remove();map=null}
+ $('view').innerHTML=(app=='home'?'':`<h1>${app=='set'&&page?titles[page]:apps[app]||'Profil'}</h1>`)+views[app]();
+ if(app=='con')gestures();
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function geo(o){
+ if(o.ll||!o.a)return;
+ try{const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(o.a+', '+(o.city||S.city)))).json();
+ if(r[0]){o.ll=[+r[0].lat,+r[0].lon];save()}else say('Ort nicht gefunden: '+o.a)}catch(e){say('Ortssuche nicht erreichbar')}
+}
+async function showMap(focus){
+ if(!window.L)return say('Karte braucht Internet');
+ const m=map=L.map('map').setView([48.897,9.192],13);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(m);
+ let me,first=!focus;
+ if(navigator.geolocation)watch=navigator.geolocation.watchPosition(p=>{
+  const ll=[p.coords.latitude,p.coords.longitude];
+  if(me)me.setLatLng(ll);else me=L.circleMarker(ll,{radius:9,color:'#fff',fillColor:'#2b7bff',fillOpacity:1}).addTo(m).bindTooltip('Du');
+  if(first){m.setView(ll,14);first=false}
+ },()=>say('Standort nicht erlaubt'),{enableHighAccuracy:true});
+ for(const o of focus?[focus,...open().filter(x=>x!=focus)]:open()){
+  const fresh=!o.ll;await geo(o);if(map!=m)return;
+  if(o.ll){const k=L.marker(o.ll).addTo(m).bindPopup(esc(o.c+': '+o.a));if(o==focus){m.setView(o.ll,16);k.openPopup()}}
+  if(fresh&&o.a){await wait(1100);if(map!=m)return}
+ }
+}
+function act(x){
+ const[k,v]=x.split(':'),i=+v,val=id=>$(id).value.trim();let c=person(who);
+ if(k=='zin'||k=='zout')return zoom(k=='zin'?.75:1.33);
+ if(k=='test')return fanfare();
+ if(k=='sdel'){try{localStorage.removeItem('naschfunk_sound')}catch(e){}say('Standard aktiv')}
+ if(k=='prof'&&moved>8)return;
+ if(k=='sp'){page=v;who=null;edit=-1}
+ if(k=='cedit'){who=i;c=person(i);app='set';page='con'}
+ if(k=='open'){app=v;who=null;edit=-1;page=''}
+ if(k=='tab')tab=S.cities[i]||'Alle';
+ if(k=='prof'||k=='chat'){who=i;app=k}
+ if(k=='contact'){if(!val('n'))return say('Name fehlt');S.contacts.push({id:Date.now(),n:val('n'),a:val('a'),tel:val('tel'),role:val('ro'),city:val('nci')});sound('ok')}
+ if(k=='psave'){Object.assign(c,{score:Math.min(100,Math.max(0,Math.round(+val('score'))||0)),a:val('a'),tel:val('tel'),city:val('ci'),role:val('ro'),note:val('note')});say('Gespeichert');sound('ok')}
+ if(k=='delc'){S.contacts=S.contacts.filter(y=>y!=c);who=null}
+ if(k=='quick'){$('msg').value=$('view').querySelector(`[data-a="${x}"]`).textContent;return}
+ if(k=='send'){
+  const m=val('msg'),tel=(c.tel||'').replace(/[^+\d]/g,'');
+  if(!m)return say('Nachricht fehlt');
+  if(tel[0]!='+')return say('Nummer mit +49 im Profil eintragen');
+  navigator.clipboard?.writeText(m).catch(()=>{});
+  (c.log=c.log||[]).push({x:m,d:new Date().toLocaleString('de-DE')});
+  sound('msg');save();setTimeout(()=>location.href='https://signal.me/#p/'+tel,350);
+ }
+ if(k=='order'){
+  const p=person(val('c')),s=S.sweets.find(y=>y.n==val('s')),q=Math.floor(+val('q'));
+  if(!(q>0))return say('Menge fehlt');
+  S.orders.push({id:p.id,c:p.n,city:p.city,a:val('pl')||p.a,s:s.n,q,w:val('w'),sum:q*s.price,cost:q*s.cost});
+ }
+ if(k=='done')rate=i;
+ if(k=='finish'){const o=S.orders[i],s=S.sweets.find(y=>y.n==o.s);if(s){if(s.stock<o.q)return say('Zu wenig im Lager');s.stock-=o.q}o.done=Date.now();o.sat=+val('sat');rate=null;fanfare();
+  const p=person(o.id);if(p){p.score=Math.min(100,Math.max(0,Math.round(bond(p)+(o.sat-50)*.3)));say(o.c+': '+rank(p.score))}}
+ if(k=='delo'){S.orders.splice(i,1);rate=null;sound('no')}
+ if(k=='mute')S.mute=!S.mute;
+ if(!['finish','delo','send','contact','psave'].includes(k))sound('tap');
+ if(k=='show'){app='map';render();showMap(S.orders[i]);return}
+ if(k=='edit')edit=i;
+ if(k=='dels'){S.sweets.splice(i,1);edit=-1}
+ if(k=='sweet'){
+  const n=val('n'),old=S.sweets[edit];
+  if(!n||S.sweets.some(y=>y!=old&&y.n==n))return say('Neuen Namen eingeben');
+  const d={n,cost:+val('co')||0,price:+val('pr')||0,stock:old?old.stock:0};
+  if(old){open().forEach(o=>{if(o.s==old.n)o.s=n});S.sweets[edit]=d}else S.sweets.push(d);edit=-1;
+ }
+ if(k=='stock'){S.sweets[i].stock=Math.max(0,Math.floor(+val('st'+i))||0);say('Gespeichert')}
+ if(k=='addcity'){const n=val('nc');if(n&&!S.cities.includes(n))S.cities.push(n)}
+ if(k=='main')S.city=S.cities[i];
+ if(k=='delcity'){const n=S.cities[i];if(S.contacts.some(y=>y.city==n))return say('Erst die Kontakte dieser Stadt verschieben');S.cities.splice(i,1);if(tab==n)tab='Alle'}
+ save();render();if(app=='map')showMap();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el)act(el.dataset.a)});
+render();
+</script></body></html>

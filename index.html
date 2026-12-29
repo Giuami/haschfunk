@@ -72,9 +72,17 @@ body.music main{flex:none}#art{width:190px;height:190px;object-fit:cover;backgro
 #lock{position:fixed;inset:0;z-index:2000;background:#07090c;display:flex;flex-direction:column;justify-content:center;padding:30px;text-align:center}#lock[hidden]{display:none}
 #map{background:#1b2a22;border:3px solid #5fb4e5;border-radius:10px}
 .zone{background:#000c;border:0;color:#fff;font-weight:900;text-transform:uppercase;letter-spacing:.08em;box-shadow:none}.zone:before{display:none}
+button{min-height:44px}
+input:not([type=range]):not([type=file]),select,textarea{min-height:46px;font-size:16px}
+.c{border-left:0;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff14;padding:14px;margin-bottom:10px}
+.ic{border-radius:14px;border:1px solid #ffffff14}.row{border-radius:12px}
+.logo{font-size:2.2rem;margin:8px 0 16px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.stats .c{margin:0}.stats b{display:block;font-size:1.5rem}
+.warn{border-color:#ffb347}
+nav{display:flex;gap:10px;justify-content:center;border-top:1px solid #ffffff14}
 </style></head><body>
 <form id="lock"><div class="logo">SLENDER 71</div><p id="hint"></p><input id="pw" type="password" aria-label="Passwort" placeholder="Passwort"><input id="pw2" type="password" aria-label="Passwort wiederholen" placeholder="Passwort wiederholen"><button>Entsperren</button><p id="err" role="alert"></p></form>
-<div id="app"><main id="view"></main><div id="player" class="off"><img id="art" alt=""><p id="track">Wähle in den Einstellungen einen Artist</p><div id="prog"><i></i></div><button class="alt" data-a="mprev">Zurück</button> <button data-a="mplay">Play / Pause</button> <button class="alt" data-a="mnext">Weiter</button><div id="frame"></div></div><div id="toast" role="status"></div><nav><button class="alt" data-a="open:home">Start</button></nav></div>
+<div id="app"><main id="view"></main><div id="player" class="off"><img id="art" alt=""><p id="track">Wähle in den Einstellungen einen Artist</p><div id="prog"><i></i></div><button class="alt" data-a="mprev">Zurück</button> <button data-a="mplay">Play / Pause</button> <button class="alt" data-a="mnext">Weiter</button><div id="frame"></div></div><div id="toast" role="status"></div><nav><button class="alt" data-a="up">Zurück</button><button class="alt" data-a="open:home">Start</button></nav></div>
 <script>
 let S={city:'Ludwigsburg',cities:['Ludwigsburg'],sweets:[],contacts:[],orders:[]};
 try{S=Object.assign(S,JSON.parse(localStorage.getItem('naschfunk3')))}catch(e){}
@@ -167,7 +175,21 @@ function music(){
  if(window.SC)return go();
  const x=document.createElement('script');x.src='https://w.soundcloud.com/player/api.js';x.onload=go;x.onerror=()=>{loaded='';say('SoundCloud nicht erreichbar')};document.head.append(x);
 }
+async function backup(){
+ const f=new File([JSON.stringify(S)],'slender-sicherung.json',{type:'application/json'});
+ try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(e){if(e.name=='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
+}
+async function restore(f){
+ if(!f)return;
+ try{const d=JSON.parse(await f.text());
+  if(!['sweets','contacts','orders','cities'].every(k=>Array.isArray(d[k])))throw 0;
+  S=d;tab='Alle';rate=null;who=null;edit=-1;save();render();say('Sicherung geladen');
+ }catch(e){say('Keine gültige Sicherung')}
+}
+let armed='',armedAt=0;
 const form={
+data:()=>card(`<p>Speichere ab und zu eine Sicherung, z. B. bevor du die App neu hinzufügst. Die Datei ist nicht verschlüsselt.</p>${btn('backup','Sicherung speichern')}<label>Sicherung laden (ersetzt alle Daten)<input type="file" accept=".json,application/json" onchange="restore(this.files[0])"></label>`),
 music:()=>card(inp('art_url','SoundCloud-Artist (Profil-Link oder Name)',S.artist||'')+btn('martist','Save')),
 order:()=>S.contacts.some(c=>role(c)=='Kunde')&&S.sweets.length?card(sel('c','Kunde',S.contacts.filter(c=>role(c)=='Kunde').map(c=>[c.id,c.n]))+sel('s','Produkt',S.sweets.map(s=>[s.n,s.n]))+inp('q','Menge',1,'number')+inp('pl','Ort (leer = Adresse des Kontakts)')+inp('w','Wann','','datetime-local')+btn('order','Bestellung anlegen')):none('Lege zuerst ein Produkt und einen Kunden an.'),
 con:()=>{const c=person(who);if(c)return card(inp('score','Beziehungswert (0 bis 100)',bond(c),'number')+inp('a','Adresse',c.a)+inp('tel','Handynummer',c.tel,'tel')+sel('ro','Rolle',ROLES,role(c))+sel('ci','Stadt',S.cities.map(x=>[x,x]),c.city)+`<label>Notizen<textarea id="note">${esc(c.note)}</textarea></label><div class="r">${btn('psave','Speichern')}${btn('delc','Löschen','alt')}</div>`);
@@ -176,7 +198,7 @@ prod:()=>{const s=S.sweets[edit]||{n:'',cost:'',price:''};return card(inp('n','N
 city:()=>card(inp('nc','Neue Stadt')+btn('addcity','Hinzufügen'))+S.cities.map((c,i)=>card(`<div class="r"><b>${esc(c)}</b>${c==S.city?'<small>Hauptstadt</small>':btn('main:'+i,'Hauptstadt')+btn('delcity:'+i,'Löschen','alt')}</div>`)).join(''),
 snd:()=>card(`<label>Eigener Sound beim Abschließen (max. 1,5 MB)<input type="file" accept="audio/*" onchange="ownSound(this.files[0])"></label><div class="r">${btn('test','Anhören')}${btn('sdel','Standard nutzen','alt')}${btn('mute',S.mute?'Töne an':'Töne aus','alt')}</div>`)
 };
-const titles={order:'Neue Bestellung',con:'Kontakte verwalten',prod:'Produkte und Lager',city:'Städte',snd:'Töne',music:'Musik: Artist'};
+const titles={data:'Sicherung',order:'Neue Bestellung',con:'Kontakte verwalten',prod:'Produkte und Lager',city:'Städte',snd:'Töne',music:'Musik: Artist'};
 const views={
 music:()=>'',
 home:()=>`<div class="logo">SLENDER 71</div><div class="grid">${Object.entries(apps).map(([k,n])=>`<button class="ic" data-a="open:${k}"><svg class="i" viewBox="0 0 24 24"><path d="${P[k]}"/></svg>${n}${k=='ord'&&open().length?`<i class="badge">${open().length}</i>`:''}</button>`).join('')}</div>`,
@@ -191,6 +213,15 @@ money:()=>{const d=S.orders.filter(o=>o.done);return card(`<h1>${eur(d.reduce((a
 set:()=>page?row('sp:','Zurück')+form[page]():Object.entries(titles).map(([k,n])=>row('sp:'+k,n)).join('')
 };
 let shown='';
+const tiles=views.home;
+views.home=()=>{
+ const day=new Date().toDateString(),sum=S.orders.filter(o=>o.done&&new Date(o.done).toDateString()==day).reduce((a,o)=>a+o.sum,0);
+ const next=open().filter(o=>o.w).sort((a,b)=>a.w<b.w?-1:1)[0],low=S.sweets.filter(s=>s.stock<5);
+ const g=tiles(),i=g.indexOf('<div class="grid">');
+ return g.slice(0,i)+`<div class="stats">${card(`<small>Heute</small><b>${eur(sum)}</b>`)}${card(`<small>Offen</small><b>${open().length}</b>`)}</div>`
+ +(next?card(`<small>Nächste Lieferung</small>${esc(next.c)}, ${new Date(next.w).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}`):'')
+ +(low.length?`<div class="c warn"><small>Wenig auf Lager</small>${low.map(s=>`${esc(s.n)} (${s.stock})`).join(', ')}</div>`:'')+g.slice(i);
+};
 function render(){
  const key=app+page+who,el=$('view');
  if(key!=shown){if(el.classList){el.classList.remove('enter','back');void el.offsetWidth;el.classList.add(app=='home'?'back':'enter')}shown=key;el.scrollTop=0}else el.classList?.remove('enter','back');
@@ -266,6 +297,12 @@ function act(x){
   if(!/^[\w-]+$/.test(a))return say('Profil-Link oder Namen eingeben');
   S.artist='https://soundcloud.com/'+a;say('Gespeichert');
  }
+ if(k=='up'){
+  if(app=='set'&&page){page='';who=null;edit=-1}else if(app=='prof')app='con';else{app='home';who=null}
+  render();if(app=='map')showMap();return}
+ if(['delo','dels','delc','delcity'].includes(k)&&(armed!=x||Date.now()-armedAt>3000)){armed=x;armedAt=Date.now();return say('Zum Löschen nochmal tippen')}
+ armed='';
+ if(k=='backup')return backup();
  if(k=='zin'||k=='zout')return zoom(k=='zin'?.75:1.33);
  if(k=='test')return fanfare();
  if(k=='sdel'){try{localStorage.removeItem('naschfunk_sound')}catch(e){}say('Standard aktiv')}

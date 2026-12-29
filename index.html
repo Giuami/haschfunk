@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -80,6 +80,18 @@ input:not([type=range]):not([type=file]),select,textarea{min-height:46px;font-si
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.stats .c{margin:0}.stats b{display:block;font-size:1.5rem}
 .warn{border-color:#ffb347}
 nav{display:flex;gap:10px;justify-content:center;border-top:1px solid #ffffff14}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
+#app{height:100%}main{min-height:0;overscroll-behavior:contain;scrollbar-width:none}main::-webkit-scrollbar{display:none}
+body.home main,body.con main,body.map main{display:flex;flex-direction:column;overflow:hidden}
+body.home .logo{font-size:2rem;margin:0 0 8px}
+body.home .c{padding:7px 12px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.home .stats{margin-bottom:6px}body.home .stats .c{margin:0}body.home .stats b{font-size:1.2rem}
+body.home .grid{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr)}body.home .ic{aspect-ratio:auto;min-height:0;gap:4px}
+body.home svg.i{width:30px;height:30px}
+body.con #mind{flex:1;min-height:0;height:auto}body.con main>.r{flex-wrap:nowrap;overflow-x:auto;flex:none}body.con main>.r button{flex:none}
+body.map #map{flex:1;min-height:0;height:auto}
+@media(max-height:700px){body.home .logo{font-size:1.5rem}body.home .warn{display:none}body.home svg.i{width:24px;height:24px}}
 </style></head><body>
 <form id="lock"><div class="logo">SLENDER 71</div><p id="hint"></p><input id="pw" type="password" aria-label="Passwort" placeholder="Passwort"><input id="pw2" type="password" aria-label="Passwort wiederholen" placeholder="Passwort wiederholen"><button>Entsperren</button><p id="err" role="alert"></p></form>
 <div id="app"><main id="view"></main><div id="player" class="off"><img id="art" alt=""><p id="track">Wähle in den Einstellungen einen Artist</p><div id="prog"><i></i></div><button class="alt" data-a="mprev">Zurück</button> <button data-a="mplay">Play / Pause</button> <button class="alt" data-a="mnext">Weiter</button><div id="frame"></div></div><div id="toast" role="status"></div><nav><button class="alt" data-a="up">Zurück</button><button class="alt" data-a="open:home">Start</button></nav></div>
@@ -213,6 +225,7 @@ money:()=>{const d=S.orders.filter(o=>o.done);return card(`<h1>${eur(d.reduce((a
 set:()=>page?row('sp:','Zurück')+form[page]():Object.entries(titles).map(([k,n])=>row('sp:'+k,n)).join('')
 };
 let shown='';
+for(const n of ['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault());
 const tiles=views.home;
 views.home=()=>{
  const day=new Date().toDateString(),sum=S.orders.filter(o=>o.done&&new Date(o.done).toDateString()==day).reduce((a,o)=>a+o.sum,0);
@@ -223,6 +236,7 @@ views.home=()=>{
  +(low.length?`<div class="c warn"><small>Wenig auf Lager</small>${low.map(s=>`${esc(s.n)} (${s.stock})`).join(', ')}</div>`:'')+g.slice(i);
 };
 function render(){
+ for(const n of ['home','con','map'])document.body?.classList.toggle(n,app==n);
  const key=app+page+who,el=$('view');
  if(key!=shown){if(el.classList){el.classList.remove('enter','back');void el.offsetWidth;el.classList.add(app=='home'?'back':'enter')}shown=key;el.scrollTop=0}else el.classList?.remove('enter','back');
  if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
